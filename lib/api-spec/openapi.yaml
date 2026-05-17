@@ -1,0 +1,889 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: TradingAgents + Graphify + LLM Council API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: evaluations
+    description: Symbol evaluation pipeline
+  - name: config
+    description: Pipeline configuration
+  - name: models
+    description: Available LLM models
+  - name: knowledge
+    description: Knowledge graph operations
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /evaluations:
+    get:
+      operationId: listEvaluations
+      tags: [evaluations]
+      summary: List all evaluations
+      parameters:
+        - name: symbol
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of evaluations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationListResponse"
+    post:
+      operationId: createEvaluation
+      tags: [evaluations]
+      summary: Submit a symbol for evaluation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationRequest"
+      responses:
+        "200":
+          description: Evaluation result or cached result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "202":
+          description: Evaluation accepted and running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+
+  /evaluations/{id}:
+    get:
+      operationId: getEvaluation
+      tags: [evaluations]
+      summary: Get a specific evaluation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full evaluation record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /evaluations/{id}/phases:
+    get:
+      operationId: getEvaluationPhases
+      tags: [evaluations]
+      summary: Get all phase results for an evaluation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Phase results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PhaseResult"
+
+  /evaluations/{id}/phases/{phase}/models:
+    get:
+      operationId: getPhaseModelRuns
+      tags: [evaluations]
+      summary: Get all model runs for a specific phase
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: phase
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Model runs for this phase
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModelRun"
+
+  /evaluations/{id}/transcript:
+    get:
+      operationId: getEvaluationTranscript
+      tags: [evaluations]
+      summary: Get the full transcript for an evaluation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full transcript
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transcript"
+
+  /evaluations/symbol/{symbol}/freshness:
+    get:
+      operationId: checkFreshness
+      tags: [evaluations]
+      summary: Check freshness status of the latest evaluation for a symbol
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Freshness status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreshnessStatus"
+
+  /models:
+    get:
+      operationId: listAvailableModels
+      tags: [models]
+      summary: List all available LLM models
+      responses:
+        "200":
+          description: Available models
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AvailableModel"
+
+  /config:
+    get:
+      operationId: getConfig
+      tags: [config]
+      summary: Get current pipeline configuration
+      responses:
+        "200":
+          description: Current config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineConfig"
+    put:
+      operationId: updateConfig
+      tags: [config]
+      summary: Update pipeline configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PipelineConfig"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineConfig"
+
+  /knowledge/{symbol}:
+    get:
+      operationId: getKnowledgeGraph
+      tags: [knowledge]
+      summary: Get the knowledge graph for a symbol
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Knowledge graph nodes and edges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeGraph"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message
+
+    TradingSignal:
+      type: string
+      enum:
+        - BUY
+        - OVERWEIGHT
+        - HOLD
+        - NO_ACTION
+        - UNDERWEIGHT
+        - SELL
+        - ABSTAIN
+
+    EvaluationStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - paused
+        - completed
+        - failed
+        - cached
+
+    PhaseType:
+      type: string
+      enum:
+        - fundamentals
+        - market_technical
+        - news
+        - social_sentiment
+        - bull_research
+        - bear_research
+        - trader
+        - risk_management
+        - portfolio_manager
+
+    FreshnessState:
+      type: string
+      enum:
+        - fresh
+        - stale
+        - not_found
+        - force_run
+
+    EvaluationRequest:
+      type: object
+      properties:
+        symbol:
+          type: string
+          description: Ticker symbol e.g. NVDA
+        date:
+          type: string
+          description: Analysis date in YYYY-MM-DD format
+        forceRun:
+          type: boolean
+          default: false
+        configOverride:
+          $ref: "#/components/schemas/PipelineConfigOverride"
+      required:
+        - symbol
+
+    EvaluationListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationSummary"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+
+    EvaluationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        symbol:
+          type: string
+        date:
+          type: string
+        status:
+          $ref: "#/components/schemas/EvaluationStatus"
+        finalDecision:
+          $ref: "#/components/schemas/TradingSignal"
+        combinedConfidence:
+          type: number
+        agreementScore:
+          type: number
+        precedentConfidence:
+          type: number
+        freshnessState:
+          $ref: "#/components/schemas/FreshnessState"
+        evaluatedAt:
+          type: string
+        requestedAt:
+          type: string
+        reusedFrom:
+          type: string
+          nullable: true
+        runMode:
+          type: string
+          nullable: true
+        runProvider:
+          type: string
+          nullable: true
+      required:
+        - id
+        - symbol
+        - date
+        - status
+
+    Evaluation:
+      type: object
+      properties:
+        id:
+          type: string
+        symbol:
+          type: string
+        date:
+          type: string
+        status:
+          $ref: "#/components/schemas/EvaluationStatus"
+        finalDecision:
+          $ref: "#/components/schemas/TradingSignal"
+        combinedConfidence:
+          type: number
+        agreementScore:
+          type: number
+        precedentConfidence:
+          type: number
+        freshnessState:
+          $ref: "#/components/schemas/FreshnessState"
+        freshnessAgeMinutes:
+          type: number
+          nullable: true
+        evaluatedAt:
+          type: string
+        requestedAt:
+          type: string
+        runMode:
+          type: string
+          nullable: true
+        runProvider:
+          type: string
+          nullable: true
+        forceRun:
+          type: boolean
+        reusedFrom:
+          type: string
+          nullable: true
+        contentHash:
+          type: string
+        phases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhaseResult"
+        convictionWindow:
+          $ref: "#/components/schemas/ConvictionWindow"
+          nullable: true
+        executiveSummary:
+          type: string
+          nullable: true
+        investmentThesis:
+          type: string
+          nullable: true
+        keyRisks:
+          type: string
+          nullable: true
+        positionSize:
+          type: string
+          nullable: true
+        stopLossGuidance:
+          type: string
+          nullable: true
+        timeHorizon:
+          type: string
+          nullable: true
+      required:
+        - id
+        - symbol
+        - date
+        - status
+        - forceRun
+
+    PhaseResult:
+      type: object
+      properties:
+        id:
+          type: string
+        evaluationId:
+          type: string
+        phaseName:
+          $ref: "#/components/schemas/PhaseType"
+        phaseOrder:
+          type: integer
+        councilSize:
+          type: integer
+        chairmanModel:
+          type: string
+        chairmanDirection:
+          type: string
+          nullable: true
+        agreementScore:
+          type: number
+        precedentConfidence:
+          type: number
+        combinedConfidence:
+          type: number
+        chairmanSummary:
+          type: string
+        modelAssignments:
+          type: array
+          items:
+            type: string
+        dissenterCount:
+          type: integer
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - evaluationId
+        - phaseName
+        - phaseOrder
+        - councilSize
+        - chairmanModel
+        - chairmanSummary
+        - status
+
+    ModelRun:
+      type: object
+      properties:
+        id:
+          type: string
+        phaseEvaluationId:
+          type: string
+        modelName:
+          type: string
+        slotIndex:
+          type: integer
+        inputSummary:
+          type: string
+        outputText:
+          type: string
+        peerReviewText:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+        isChairman:
+          type: boolean
+        dissentFlag:
+          type: boolean
+        direction:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - phaseEvaluationId
+        - modelName
+        - slotIndex
+        - inputSummary
+        - outputText
+        - confidence
+        - isChairman
+        - dissentFlag
+
+    ConvictionWindow:
+      type: object
+      properties:
+        earliestDate:
+          type: string
+        mostLikelyDate:
+          type: string
+        latestDate:
+          type: string
+        expectedSignal:
+          $ref: "#/components/schemas/TradingSignal"
+        signalConfidence:
+          type: number
+        keyCatalysts:
+          type: array
+          items:
+            type: string
+        invalidationConditions:
+          type: array
+          items:
+            type: string
+        scheduledRecheckDate:
+          type: string
+      required:
+        - earliestDate
+        - mostLikelyDate
+        - latestDate
+        - expectedSignal
+        - signalConfidence
+        - keyCatalysts
+        - invalidationConditions
+        - scheduledRecheckDate
+
+    FreshnessStatus:
+      type: object
+      properties:
+        symbol:
+          type: string
+        state:
+          $ref: "#/components/schemas/FreshnessState"
+        lastEvaluationId:
+          type: string
+          nullable: true
+        lastEvaluatedAt:
+          type: string
+          nullable: true
+        ageMinutes:
+          type: number
+          nullable: true
+        ttlMinutes:
+          type: number
+        contentHashMatch:
+          type: boolean
+        lastDecision:
+          $ref: "#/components/schemas/TradingSignal"
+          nullable: true
+        lastConfidence:
+          type: number
+          nullable: true
+      required:
+        - symbol
+        - state
+        - ttlMinutes
+        - contentHashMatch
+
+    Transcript:
+      type: object
+      properties:
+        evaluationId:
+          type: string
+        symbol:
+          type: string
+        date:
+          type: string
+        generatedAt:
+          type: string
+        phases:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptPhase"
+        finalDecision:
+          $ref: "#/components/schemas/TradingSignal"
+          nullable: true
+        combinedConfidence:
+          type: number
+          nullable: true
+        convictionWindow:
+          $ref: "#/components/schemas/ConvictionWindow"
+          nullable: true
+      required:
+        - evaluationId
+        - symbol
+        - date
+        - generatedAt
+        - phases
+
+    TranscriptPhase:
+      type: object
+      properties:
+        phaseName:
+          type: string
+        phaseOrder:
+          type: integer
+        chairmanModel:
+          type: string
+        chairmanSummary:
+          type: string
+        agreementScore:
+          type: number
+        combinedConfidence:
+          type: number
+        modelRuns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelRun"
+        graphifyContext:
+          type: string
+          nullable: true
+      required:
+        - phaseName
+        - phaseOrder
+        - chairmanModel
+        - chairmanSummary
+        - agreementScore
+        - combinedConfidence
+        - modelRuns
+
+    AvailableModel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        provider:
+          type: string
+        tier:
+          type: string
+          enum:
+            - deep
+            - quick
+            - both
+        description:
+          type: string
+      required:
+        - id
+        - name
+        - provider
+        - tier
+        - description
+
+    PhaseModelConfig:
+      type: object
+      properties:
+        phase:
+          $ref: "#/components/schemas/PhaseType"
+        models:
+          type: array
+          items:
+            type: string
+          description: Model IDs for this phase. If fewer than 5 provided, slots will be filled randomly from the list.
+      required:
+        - phase
+        - models
+
+    PipelineConfig:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        confidenceThreshold:
+          type: number
+          description: Minimum combined confidence to emit a trade signal (default 0.95)
+          minimum: 0.7
+          maximum: 0.99
+        agreementWeight:
+          type: number
+          description: Weight for agreement score in combined confidence (default 0.6)
+          minimum: 0
+          maximum: 1
+        precedentWeight:
+          type: number
+          description: Weight for precedent confidence (auto = 1 - agreementWeight)
+        freshnessTtlEquityMinutes:
+          type: integer
+          description: Freshness TTL for equities in minutes (default 1440 = 24h)
+        freshnessTtlCryptoMinutes:
+          type: integer
+          description: Freshness TTL for crypto in minutes (default 120 = 2h)
+        freshnessTtlForexMinutes:
+          type: integer
+          description: Freshness TTL for forex in minutes (default 240 = 4h)
+        maxDebateRounds:
+          type: integer
+          description: Max bull/bear and risk debate rounds (default 2)
+        chairmanRotation:
+          type: boolean
+          description: Whether to rotate chairman across runs
+        chairmanRotationScope:
+          type: string
+          enum:
+            - per_phase
+            - per_run
+        partialRerунEnabled:
+          type: boolean
+          description: Whether to allow partial phase re-run on stale inputs
+        convictionWindowEnabled:
+          type: boolean
+          description: Whether to generate conviction window for HOLD/NO_ACTION
+        autoScheduleRecheck:
+          type: boolean
+          description: Auto-queue recheck when conviction window date arrives
+        phaseModelConfigs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhaseModelConfig"
+          description: Per-phase model selection
+      required:
+        - confidenceThreshold
+        - agreementWeight
+        - freshnessTtlEquityMinutes
+        - freshnessTtlCryptoMinutes
+        - freshnessTtlForexMinutes
+        - maxDebateRounds
+        - chairmanRotation
+        - chairmanRotationScope
+        - convictionWindowEnabled
+        - autoScheduleRecheck
+        - phaseModelConfigs
+
+    PipelineConfigOverride:
+      type: object
+      properties:
+        confidenceThreshold:
+          type: number
+        maxDebateRounds:
+          type: integer
+        phaseModelConfigs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PhaseModelConfig"
+
+    KnowledgeNode:
+      type: object
+      properties:
+        id:
+          type: string
+        nodeType:
+          type: string
+        label:
+          type: string
+        symbol:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        contentHash:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+        parentIds:
+          type: array
+          items:
+            type: string
+        childIds:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - nodeType
+        - label
+        - createdAt
+        - updatedAt
+        - contentHash
+        - data
+        - parentIds
+        - childIds
+
+    KnowledgeEdge:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        relation:
+          type: string
+        confidence:
+          type: string
+          enum:
+            - EXTRACTED
+            - INFERRED
+            - AMBIGUOUS
+        confidenceScore:
+          type: number
+          nullable: true
+      required:
+        - source
+        - target
+        - relation
+        - confidence
+
+    KnowledgeGraph:
+      type: object
+      properties:
+        symbol:
+          type: string
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnowledgeEdge"
+        totalDecisions:
+          type: integer
+        lastUpdated:
+          type: string
+          nullable: true
+      required:
+        - symbol
+        - nodes
+        - edges
+        - totalDecisions

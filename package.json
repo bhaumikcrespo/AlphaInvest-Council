@@ -1,0 +1,24 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "scripts": {
+    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+    "api:dev": "sh -c 'set -a; [ -f .env ] && . ./.env; DATABASE_URL=${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:55432/alpha_invest_council}; PORT=${API_PORT:-3001}; set +a; pnpm --filter @workspace/api-server dev'",
+    "build": "sh -c 'set -a; [ -f .env ] && . ./.env; PORT=${WEB_PORT:-3000}; BASE_PATH=${BASE_PATH:-/}; set +a; pnpm run typecheck && pnpm -r --if-present run build'",
+    "db:down": "docker compose down",
+    "db:prepare": "sh -c 'set -a; [ -f .env ] && . ./.env; DB_CONTAINER_NAME=${DB_CONTAINER_NAME:-alpha-invest-council-postgres}; DB_NAME=${DB_NAME:-alpha_invest_council}; DB_USER=${DB_USER:-postgres}; set +a; pnpm --filter @workspace/scripts db:ensure'",
+    "db:push": "sh -c 'set -a; [ -f .env ] && . ./.env; DATABASE_URL=${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:55432/alpha_invest_council}; set +a; pnpm run db:prepare && pnpm --filter @workspace/db push'",
+    "db:start": "docker compose up -d postgres",
+    "db:stop": "docker compose stop postgres",
+    "db:studio": "sh -c 'set -a; [ -f .env ] && . ./.env; DATABASE_URL=${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:55432/alpha_invest_council}; set +a; pnpm --filter @workspace/db studio'",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
+    "web:dev": "sh -c 'set -a; [ -f .env ] && . ./.env; set +a; PORT=${WEB_PORT:-3000} BASE_PATH=${BASE_PATH:-/} pnpm --filter @workspace/trading-platform dev'"
+  },
+  "private": true,
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "prettier": "^3.8.1"
+  }
+}
